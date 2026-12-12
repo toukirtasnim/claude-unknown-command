@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Wrapper: run claude-unknown-command from a checkout without installing it.
 
-Usage: ./claude-unknown-command diagnose /standup
+Usage: python3 claude-unknown-command diagnose /standup
 
 After cloning, make it executable once: chmod +x claude-unknown-command
 (git does not preserve the executable bit on upload, so a raw clone

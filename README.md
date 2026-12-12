@@ -4,35 +4,42 @@ You typed `/name` in Claude Code and got `Unknown command: /name` — or your cu
 
 > **Getting `Unknown skill: <name>` instead?** That's a different error. This tool diagnoses only `Unknown command: /name` — a command *file* Claude Code didn't load. If Claude Code says `Unknown skill`, your *skill folder* wasn't found; use our sibling tool [claude-unknown-skill](https://github.com/toukirtasnim/claude-unknown-skill), which diagnoses the 7 causes behind that error.
 
+[![tests](https://github.com/toukirtasnim/claude-unknown-command/actions/workflows/test.yml/badge.svg)](https://github.com/toukirtasnim/claude-unknown-command/actions/workflows/test.yml)
+
+![Terminal diagnosis: Unknown command /standup, cause wrong-folder because the file is at commands/standup.md, fix is the exact mv into .claude/commands, 11 of 11 demos passed](assets/unknown-command-diagnosis.svg)
+
+**Before:** `Unknown command: /standup` — and no hint whether the folder, the extension, the capitalisation, the launch directory, or a settings file is to blame.
+**After:** one named cause (`wrong-folder`), the nearest match it found, and the exact `mv` that fixes it.
+
 ## Install
 
 ```bash
 git clone https://github.com/toukirtasnim/claude-unknown-command.git
 cd claude-unknown-command
-chmod +x claude-unknown-command
+python3 claude-unknown-command --help
 ```
 
-Python 3, standard library only — no packages to install, no `claude` binary needed, no network calls. The `chmod +x` step is required: the upload path used to publish loses the executable bit, so a raw clone needs it. (Or skip it and run `python3 claude-unknown-command ...` instead.)
+Python 3, standard library only — no packages to install, no `claude` binary needed, no network calls, and no setup step: run it with `python3` exactly as every command below does.
 
 ## Quickstart — diagnose your own command
 
 Run it from your project folder, with the command name as you typed it:
 
 ```bash
-./claude-unknown-command diagnose /standup
+python3 claude-unknown-command diagnose /standup
 ```
 
 If you have the error text or the message you typed, paste it too — the tool reads it before anything else:
 
 ```bash
-./claude-unknown-command diagnose /standup "Unknown command: /standup"
-./claude-unknown-command diagnose /standup "please run /standup"
+python3 claude-unknown-command diagnose /standup "Unknown command: /standup"
+python3 claude-unknown-command diagnose /standup "please run /standup"
 ```
 
 Real output — a command saved in the wrong folder:
 
 ```
-$ ./claude-unknown-command diagnose standup --project examples/demo/wrong-folder
+$ python3 claude-unknown-command diagnose standup --project examples/demo/wrong-folder
 Cause: wrong-folder — Wrong folder — file is not where Claude Code reads
 Problem: the command is not in a loadable location — the nearest match is commands/standup.md
 Fix: mv commands/standup.md .claude/commands/standup.md — then run /reload-skills in Claude Code
@@ -69,16 +76,16 @@ Try the individual steps:
 
 ```bash
 # 1. One broken command, diagnosed directly
-./claude-unknown-command diagnose standup --project examples/demo/wrong-folder
+python3 claude-unknown-command diagnose standup --project examples/demo/wrong-folder
 # -> cause 3 (wrong-folder), fix: mv commands/standup.md .claude/commands/standup.md. Exit 0.
 
 # 2. The message-position demo — the command is fine, the message wasn't
-./claude-unknown-command demo message-position
+python3 claude-unknown-command demo message-position
 # -> cause 1 (message-position), PASS, fix: put /standup at the very start
 #    of your message. Exit 0.
 
 # 3. The same diagnosis as JSON
-./claude-unknown-command diagnose standup --project examples/demo/wrong-folder --json
+python3 claude-unknown-command diagnose standup --project examples/demo/wrong-folder --json
 ```
 
 ```json
@@ -90,7 +97,7 @@ Try the individual steps:
 #    repo root (from the root, --project would point elsewhere and you'd
 #    get cause 8, wrong directory, instead)
 cd examples/demo/control-ok
-../../../claude-unknown-command diagnose standup
+python3 ../../.python3 claude-unknown-command diagnose standup
 cd ../../..
 ```
 
@@ -105,12 +112,12 @@ Exit code 1 — no cause found is not an error, it means the command looks loada
 
 ```bash
 # 5. A command that doesn't exist anywhere
-./claude-unknown-command diagnose frobnicate-nope
+python3 claude-unknown-command diagnose frobnicate-nope
 # -> Cause: wrong-folder — ... "frobnicate-nope" does not exist on disk ...
 #    Fix: create .claude/commands/frobnicate-nope.md. Exit 0.
 
 # 6. List what Claude Code would actually load from a project
-./claude-unknown-command --list --project examples/demo/subfolder-prefix
+python3 claude-unknown-command --list --project examples/demo/subfolder-prefix
 ```
 
 ```
@@ -142,13 +149,13 @@ A broken frontmatter does **not** hide a command: a blank line above the opening
 ## Usage
 
 ```
-claude-unknown-command diagnose /<command-name> ["<pasted text>"] [--project PATH] [--home PATH] [--json]
-claude-unknown-command demo <cause-id> [--json]
-claude-unknown-command demo --list
-claude-unknown-command demo --all [--json]
-claude-unknown-command --list [--project PATH] [--home PATH] [--json]
-claude-unknown-command --help
-claude-unknown-command --version
+python3 claude-unknown-command diagnose /<command-name> ["<pasted text>"] [--project PATH] [--home PATH] [--json]
+python3 claude-unknown-command demo <cause-id> [--json]
+python3 claude-unknown-command demo --list
+python3 claude-unknown-command demo --all [--json]
+python3 claude-unknown-command --list [--project PATH] [--home PATH] [--json]
+python3 claude-unknown-command --help
+python3 claude-unknown-command --version
 ```
 
 - `diagnose` — check the command layer by layer, return one named cause and the exact fix. The name works with or without the leading `/`. `--project` sets the project root (default: current directory). Paste the exact error text or the message you typed as the second argument when you have it — the message-position check only runs when a message was pasted.
@@ -158,7 +165,15 @@ claude-unknown-command --version
 - `--home` is a test override for the config root (default: your real home). It exists so the demo library can ship a fake home; it is not a normal user flag.
 - `--help` prints the usage, flags, exit codes, and the 11-cause table.
 
-Exit codes: `diagnose` 0 = a cause was identified · 1 = no cause found, or the pasted text is not an Unknown-command error · 2 = usage error (missing name, bad flag, project/home dir missing or unreadable). `demo` 0 = the expected cause (all of them, for `--all`) · 1 = a different cause, or none · 2 = usage error. `--list` 0 = list printed · 2 = usage error. Exit code 2 is never used for a diagnosis result.
+Exit codes:
+
+| Code | `diagnose` | `demo` | `--list` |
+|---|---|---|---|
+| 0 | A cause was identified | The expected cause (all of them, for `--all`) | List printed |
+| 1 | No cause found, or the pasted text is not an Unknown-command error | A different cause, or none | — |
+| 2 | Usage error (missing name, bad flag, project/home dir missing or unreadable) | Usage error | Usage error |
+
+Exit code 2 is never used for a diagnosis result.
 
 Where it searches, in order: project `.claude/commands/<name>.md`, personal `~/.claude/commands/<name>.md`, project `.claude/skills/<name>/SKILL.md`, personal `~/.claude/skills/<name>/SKILL.md`, then the near-miss locations for causes 3–5. Pasted text is matched on stable keywords — `Unknown command`, `disabled via skillOverrides`, `only be invoked by Claude` — not on an exact full-string match, so wording differences in newer Claude Code versions still classify. It only knows what you paste — it can't see your live Claude Code session, so paste the message exactly as you typed it.
 
@@ -171,6 +186,18 @@ Where it searches, in order: project `.claude/commands/<name>.md`, personal `~/.
 - **No plugin validation.** A `/plugin-name:skill-name` that fails because the plugin isn't installed is a plugin problem, not a command-file problem.
 - **No VS Code trust diagnosis.** If *all* project commands vanish at once in VS Code, that is a trust issue — the sibling skill tool owns that check.
 - **No execution, no network, no credentials.** It never executes a command body (a body is a prompt, not code — only frontmatter is read, for `user-invocable:` only), never makes a network call, never prints a command file's body — only its path and the single frontmatter line that failed, if any.
+
+## Troubleshooting
+
+| Symptom | Likely reason | What to do |
+|---|---|---|
+| `Permission denied` running the tool | You ran it as `./claude-unknown-command` and the file is not executable in your clone | Use the documented form: `python3 claude-unknown-command ...` — no setup step needed |
+| Exit code 2, usage error | Missing command name, a bad flag, or a `--project` / `--home` directory that does not exist or cannot be read | Check the path exists and re-run; `python3 claude-unknown-command --help` prints the exact usage |
+| `Not an Unknown-command error` | The pasted text matches none of the recognised error lines | Paste the exact text from the screen, or diagnose by name alone |
+| `No cause found`, exit 1 | The command looks loadable from every location the tool can see | Check the spelling in the `/` menu with `/skills`, or paste the message you typed so the message-position check can run |
+| Cause 8 (wrong directory) you did not expect | `--project` was given explicitly and differs from the folder you ran from | Start Claude Code inside the project (`cd <project> && claude`), or run the diagnose from the project root |
+| A demo prints `FAIL` | The tool's verdict differs from the fixture's expected cause — a real regression | Re-run `sh examples/demo/demo.sh`, then open an issue with the full output |
+| `python3: command not found` | Python 3 is not installed or not on your PATH | Install Python 3; the tool needs nothing beyond the standard library |
 
 ## FAQ
 
@@ -200,6 +227,19 @@ Cause 8 only fires when `--project` was given explicitly and differs from the di
 
 **What if my command name has a hidden character?**
 Paste it exactly — the tool shows offending characters escaped (e.g. `U+200B` for a zero-width space) instead of silently dropping them, and prints the concrete rename to a clean name.
+
+**Why is my Claude Code slash command not showing up?**
+One of 11 file/message causes: message position, an invalid name, wrong folder, wrong extension, a skill saved as a single file, case mismatch, a subfolder colon prefix, the wrong launch directory, a skill shadowing the command, `skillOverrides` off, or `user-invocable: false`. The diagnose checks them in that fixed order and names the first one that fails.
+
+**How do I list the commands Claude Code would load from my project?**
+Run `python3 claude-unknown-command --list --project /path/to/my-project`. Each loaded command prints with its source file; subfolder commands show their colon name, and a skill shadowing a command file is flagged on the line. Add `--json` for machine-readable output.
+
+## More from this series
+
+- [claude-unknown-skill](https://github.com/toukirtasnim/claude-unknown-skill) — `Unknown skill: <name>`: the 7 causes a skill does not load, one fix each.
+- [claude-subagent-not-used](https://github.com/toukirtasnim/claude-subagent-not-used) — a subagent Claude Code ignores: wrong folder, broken frontmatter, zero tools, deny rules.
+- [claude-skill-doctor](https://github.com/toukirtasnim/claude-skill-doctor) — a command or skill that loads but the model never invokes it.
+- [claude-hook-doctor](https://github.com/toukirtasnim/claude-hook-doctor) — a Claude Code hook that never fires.
 
 ## Neighbours, not competitors
 
